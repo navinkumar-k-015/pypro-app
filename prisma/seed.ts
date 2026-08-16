@@ -1,10 +1,30 @@
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const { PrismaClient } = require(".prisma/client");
+import "dotenv/config";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import pg from "pg";
+
+const { Pool } = pg;
+
+const pool = new Pool({ connectionString: process.env.DATABASE_POSTGRES_URL });
+const adapter = new PrismaPg(pool);
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const prisma = new PrismaClient() as any;
+const prisma = new PrismaClient({ adapter }) as any;
 
 async function main() {
     console.log("🌱 Seeding database...");
+
+    // Default user
+    await prisma.user.upsert({
+        where: { deviceId: "default-siri" },
+        update: { name: "Siri" },
+        create: {
+            deviceId: "default-siri",
+            name: "Siri",
+            xp: 0,
+            streak: 0,
+        },
+    });
+    console.log("✅ Created default user: Siri");
 
     // Modules
     const modules = await Promise.all([
@@ -69,5 +89,5 @@ async function main() {
 }
 
 main()
-    .then(async () => { await prisma.$disconnect(); })
-    .catch(async (e) => { console.error(e); await prisma.$disconnect(); process.exit(1); });
+    .then(async () => { await prisma.$disconnect(); await pool.end(); })
+    .catch(async (e) => { console.error(e); await prisma.$disconnect(); await pool.end(); process.exit(1); });
