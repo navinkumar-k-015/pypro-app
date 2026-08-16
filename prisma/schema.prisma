@@ -1,0 +1,99 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model User {
+  id           String    @id @default(cuid())
+  deviceId     String    @unique
+  name         String    @default("Learner")
+  xp           Int       @default(0)
+  streak       Int       @default(0)
+  lastActiveAt DateTime?
+  createdAt    DateTime  @default(now())
+
+  progress         Progress[]
+  quizAttempts     QuizAttempt[]
+  flashcardReviews FlashcardReview[]
+}
+
+model Module {
+  id          String  @id @default(cuid())
+  title       String
+  description String
+  order       Int
+  category    String
+  content     String
+  xpReward    Int     @default(100)
+
+  progress Progress[]
+  quizzes  Quiz[]
+}
+
+model Progress {
+  id          String    @id @default(cuid())
+  userId      String
+  moduleId    String
+  status      String    @default("not_started")
+  completedAt DateTime?
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, moduleId])
+}
+
+model Quiz {
+  id       String  @id @default(cuid())
+  moduleId String?
+  question String
+  options  String  // JSON array of strings
+  answer   Int
+  explanation String @default("")
+
+  module   Module?       @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  attempts QuizAttempt[]
+}
+
+model QuizAttempt {
+  id        String   @id @default(cuid())
+  userId    String
+  quizId    String
+  correct   Boolean
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  quiz Quiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+}
+
+model Flashcard {
+  id       String @id @default(cuid())
+  front    String
+  back     String
+  category String
+  hint     String @default("")
+
+  reviews FlashcardReview[]
+}
+
+model FlashcardReview {
+  id         String   @id @default(cuid())
+  userId     String
+  cardId     String
+  ease       Float    @default(2.5)
+  interval   Int      @default(1)
+  nextReview DateTime @default(now())
+  repetitions Int     @default(0)
+
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  card Flashcard @relation(fields: [cardId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, cardId])
+}
